@@ -7,6 +7,7 @@
 <title>Check List - Verifica Documentale Cantiere</title>
 <meta name="theme-color" content="#003C80"/>
 <meta name="mobile-web-app-capable" content="yes"/>
+<meta name="format-detection" content="telephone=no"/>
 
 <style>
 :root{--navy:#003C80;--navy-lt:#e8eef7;--green:#2e7d32;--green-lt:#e8f5e9;--red:#c62828;--red-lt:#ffebee;--amber:#e65100;--amber-lt:#fff3e0;--border:#dee2e6;--text:#1a1a2e;--muted:#6c757d;--bg:#f0f2f5}
@@ -22,6 +23,13 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;ba
 .meta{background:#fff;border-bottom:1px solid var(--border);padding:10px 14px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .mf label{display:block;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);margin-bottom:3px}
 .mf input{border:1px solid var(--border);border-radius:7px;padding:7px 10px;font-size:13px;width:100%;background:#fafafa;color:var(--text)}
+.mf{min-width:0}
+.mf input[type=date]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;min-height:34px;text-align:left}
+.mf input::-webkit-date-and-time-value{text-align:left}
+.savebar{font-size:11px;padding:6px 14px;background:var(--green-lt);color:var(--green);font-weight:600}
+.savebar.err{background:var(--red-lt);color:var(--red)}
+.pdfbox{margin-top:10px;background:var(--navy-lt);border-radius:8px;padding:10px 12px;font-size:12px;line-height:1.5}
+.pdfbox a{text-decoration:none;display:inline-block}
 .mf input:focus{outline:none;border-color:var(--navy)}
 .kpis{background:#fff;border-bottom:1px solid var(--border);padding:10px 14px;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .kpi{background:#f5f5f5;border-radius:8px;padding:8px 6px;text-align:center}
@@ -232,10 +240,11 @@ function render(){
   });
   h+='</div></div>';
 
-  h+='<div class="meta" style="grid-template-columns:1fr">';
-  h+='<div class="mf"><label>Data verifica</label><input type="date" value="'+S.date+'" oninput="S.date=this.value"/></div>';
-  h+='<div class="mf"><label>Verificatore</label><input value="'+esc(S.compiler)+'" oninput="S.compiler=this.value"/></div>';
+  h+='<div class="meta" style="grid-template-columns:minmax(0,1fr)">';
+  h+='<div class="mf"><label>Data verifica</label><input type="date" value="'+S.date+'" oninput="S.date=this.value;touch()"/></div>';
+  h+='<div class="mf"><label>Verificatore</label><input value="'+esc(S.compiler)+'" oninput="S.compiler=this.value;touch()"/></div>';
   h+='</div>';
+  h+='<div id="savebar" class="savebar'+(saveErr?' err':'')+'">'+saveMsg()+'</div>';
 
   if(S.view==='CL'){
     h+='<div class="bar" style="justify-content:flex-end"><div style="display:flex;gap:6px"><button class="btn-s" onclick="askConfirm(\'conform\')">Segna tutto verificato</button><button class="btn-s" onclick="askConfirm(\'reset\')">Azzera</button><button class="btn-p" onclick="closeCL()">Chiudi</button></div></div>';
@@ -243,7 +252,7 @@ function render(){
     if(S.confirmAction){
       var ctx=S.confirmAction==='conform'
         ?{msg:'Segnare tutti i '+ALL.length+' elementi come verificati?',btn:'Si\', segna tutto verificato'}
-        :{msg:'Azzerare tutte le risposte della checklist? Operazione non reversibile.',btn:'Si\', azzera'};
+        :{msg:'Azzerare la checklist, foto comprese, per iniziare una nuova verifica? Salva prima il PDF: operazione non reversibile.',btn:'Si\', azzera'};
       h+='<div class="errbox" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">';
       h+='<span>'+ctx.msg+'</span>';
       h+='<div style="display:flex;gap:6px"><button class="btn-s" onclick="cancelConfirm()">Annulla</button><button class="btn-p" onclick="doConfirm()">'+ctx.btn+'</button></div>';
@@ -285,10 +294,10 @@ function render(){
           h+='</div><input class="dato'+(mE?' tw':'')+'" oninput="setN(\''+k+'\',this.value)" placeholder="Es. nominativo, data, protocollo, rev., scadenza..." value="'+esc(a.note||'')+'"/></div>';
           h+='<div class="photo-row">';
           var ph=a.photos||[];
-          ph.forEach(function(src,i){
-            h+='<div class="photo-thumb"><img src="'+src+'"/><button class="photo-rm" onclick="rmPhoto(\''+k+'\','+i+')">\u00d7</button></div>';
+          ph.forEach(function(f,i){
+            h+='<div class="photo-thumb"><img src="'+f.src+'"/><button class="photo-rm" onclick="rmPhoto(\''+k+'\','+i+')">\u00d7</button></div>';
           });
-          h+='<label class="photo-btn">\ud83d\udcf7 '+(ph.length?'Aggiungi altra foto ('+ph.length+')':'Scatta / allega foto')+'<input type="file" accept="image/*" capture="environment" multiple style="display:none" onchange="setPhoto(\''+k+'\',this)"/></label>';
+          h+='<label class="photo-btn">\ud83d\udcf7 '+(ph.length?'Aggiungi altra foto ('+ph.length+')':'Scatta / allega foto')+'<input type="file" accept="image/*" multiple style="display:none" onchange="setPhoto(\''+k+'\',this)"/></label>';
           h+='</div>';
           h+='</div>';
         });
@@ -317,7 +326,7 @@ function render(){
     h+='<div class="rep-ht">Report di Verifica Documentale Cantiere</div>';
     h+='<div class="rep-hs">Check List Documentazione Cantiere - 33 elementi</div>';
     h+='<div class="rep-hs" style="margin-top:4px">'+(S.ans['ANA-1']&&S.ans['ANA-1'].note?esc(S.ans['ANA-1'].note)+' - ':'')+S.date+' - '+esc(S.compiler)+'</div>';
-    h+='<div style="display:flex;gap:6px;margin-top:10px"><button class="btn-s" onclick="window.print()">Stampa / PDF</button><button class="btn-p" onclick="sv(\'SUM\')">Chiudi</button></div></div>';
+    h+='<div style="display:flex;gap:6px;margin-top:10px"><button class="btn-p" id="pdfbtn" onclick="savePDF()">Salva PDF</button><button class="btn-s" onclick="sv(\'SUM\')">Chiudi</button></div><div id="pdfbox"></div></div>';
     h+='<div class="rep-kpis"><div class="rkpi"><div class="l">Totale elementi</div><div class="v">'+st.total+'</div></div><div class="rkpi"><div class="l">Completamento</div><div class="v">'+fPct(st.pct)+'</div></div><div class="rkpi'+(st.critMissing>0?' kr':'')+'"><div class="l">Critici mancanti</div><div class="v">'+st.critMissing+'</div></div></div>';
     h+='<div style="font-size:12px;color:var(--muted);margin-bottom:10px">\ud83d\udcf7 Foto allegate: <strong style="color:var(--text)">'+st.photos+'</strong></div>';
     h+='<div class="rep-verdict">Stato: <strong class="'+(st.critMissing>0?'tr':st.missing>0?'ta':'tg')+'">'+(st.critMissing>0?'Da completare - mancano elementi critici di sicurezza':st.missing>0?'Verifica parziale':'Verifica completa')+'</strong></div>';
@@ -348,8 +357,8 @@ function render(){
       h+='<div class="rep-gallery">';
       photoItems.forEach(function(it){
         var ps=S.ans[it.k].photos;
-        ps.forEach(function(src,i){
-          h+='<div class="rep-item"><img class="rep-photo" src="'+src+'"/><div class="rep-photo-cap">Elem. '+it.n+' - '+esc(it.tx)+(ps.length>1?' (foto '+(i+1)+'/'+ps.length+')':'')+'</div></div>';
+        ps.forEach(function(f,i){
+          h+='<div class="rep-item"><img class="rep-photo" src="'+f.src+'"/><div class="rep-photo-cap">Elem. '+it.n+' - '+esc(it.tx)+(ps.length>1?' (foto '+(i+1)+'/'+ps.length+')':'')+'</div></div>';
         });
       });
       h+='</div>';
@@ -381,30 +390,191 @@ function doConfirm(){
     ALL.forEach(function(it){S.ans[it.k].checked=true;});
   } else if(S.confirmAction==='reset'){
     ALL.forEach(function(it){S.ans[it.k]={checked:false,note:'',photos:[]};});
-    S.attempted=false;
+    S.attempted=false;S.date=todayISO();epoch++;dbClear();
   }
+  touch();
   S.confirmAction=null;
   render();
 }
 function tog(c){S.open[c]=!S.open[c];render();}
-function setChk(k,v){S.ans[k].checked=v;render();}
-function setN(k,v){S.ans[k].note=v;}
-function setPhoto(k,inputEl){
-  var files=Array.prototype.slice.call(inputEl.files||[]);
-  if(!files.length)return;
-  var left=files.length;
-  files.forEach(function(file){
-    var reader=new FileReader();
-    reader.onload=function(e){
-      if(!S.ans[k].photos)S.ans[k].photos=[];
-      S.ans[k].photos.push(e.target.result);
-      if(--left===0)render();
+function setChk(k,v){S.ans[k].checked=v;touch();render();}
+function setN(k,v){S.ans[k].note=v;touch();}
+/* ---- FOTO: ridotte a 1600 px, JPEG ---- */
+function shrink(file){
+  return new Promise(function(ok,ko){
+    var u=URL.createObjectURL(file),im=new Image();
+    im.onload=function(){
+      try{
+        var m=1600,q=Math.min(1,m/Math.max(im.naturalWidth,im.naturalHeight));
+        var w=Math.round(im.naturalWidth*q),h=Math.round(im.naturalHeight*q),c=document.createElement('canvas');
+        c.width=w;c.height=h;var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(im,0,0,w,h);
+        var src=c.toDataURL('image/jpeg',0.72);c.width=c.height=0;
+        if(src.indexOf('data:image/jpeg')!==0)throw new Error('jpeg');
+        ok({id:Date.now()+'-'+Math.random().toString(36).slice(2),src:src,w:w,h:h});
+      }catch(e){ko(e);}finally{URL.revokeObjectURL(u);}
     };
-    reader.onerror=function(){if(--left===0)render();};
-    reader.readAsDataURL(file);
+    im.onerror=function(){URL.revokeObjectURL(u);ko(new Error('immagine'));};
+    im.src=u;
   });
 }
-function rmPhoto(k,i){S.ans[k].photos.splice(i,1);render();}
+function setPhoto(k,inputEl){
+  var files=Array.prototype.slice.call(inputEl.files||[]),bad=0,ep=epoch;
+  if(!files.length)return;
+  files.reduce(function(p,file){
+    return p.then(function(){return shrink(file);}).then(function(f){
+      if(ep!==epoch)return;
+      S.ans[k].photos.push(f);return dbPhoto(k,f);
+    },function(){bad++;});
+  },Promise.resolve()).then(function(){
+    touch();render();
+    if(bad)alert(bad+' foto non leggibili: non sono state aggiunte.');
+  });
+}
+function rmPhoto(k,i){
+  if(!confirm('Eliminare questa foto?'))return;
+  var f=S.ans[k].photos.splice(i,1)[0];
+  if(f)dbRun('photos',function(o){o.delete(f.id);});
+  touch();render();
+}
+
+/* ---- SALVATAGGIO AUTOMATICO (IndexedDB, solo su questo dispositivo) ---- */
+var epoch=0,saveErr=false,savedAt='',timer=null,ready=false,touched=false,dbP=null;
+function db(){
+  if(!dbP)dbP=new Promise(function(ok,ko){
+    var q=indexedDB.open('verifica-cantiere',1);
+    q.onupgradeneeded=function(){q.result.createObjectStore('state');q.result.createObjectStore('photos',{keyPath:'id'});};
+    q.onsuccess=function(){q.result.onclose=function(){dbP=null;};ok(q.result);};
+    q.onerror=function(){ko(q.error);};
+  }).catch(function(e){dbP=null;throw e;});
+  return dbP;
+}
+function dbRun(store,fn){
+  return db().then(function(d){return new Promise(function(ok,ko){
+    var t=d.transaction(store,'readwrite');
+    t.oncomplete=function(){ok();};t.onerror=t.onabort=function(){ko(t.error);};
+    fn(t.objectStore(store));
+  });}).then(function(){},function(){saveErr=true;showSave();});
+}
+function dbAll(store){
+  return db().then(function(d){return new Promise(function(ok,ko){
+    var q=d.transaction(store).objectStore(store).getAll();
+    q.onsuccess=function(){ok(q.result);};q.onerror=function(){ko(q.error);};
+  });});
+}
+function dbPhoto(k,f){return dbRun('photos',function(o){o.put({id:f.id,k:k,src:f.src,w:f.w,h:f.h});});}
+function dbClear(){saveErr=false;return dbRun('photos',function(o){o.clear();});}
+function saveMsg(){
+  return saveErr?'Attenzione: salvataggio non riuscito. Non chiudere la pagina e salva il PDF.'
+    :savedAt?'Salvato su questo telefono alle '+savedAt:'Salvataggio automatico attivo su questo telefono';
+}
+function showSave(){var e=document.getElementById('savebar');if(e){e.textContent=saveMsg();e.className='savebar'+(saveErr?' err':'');}}
+function touch(){touched=true;clearTimeout(timer);timer=setTimeout(saveNow,300);}
+function saveNow(){
+  clearTimeout(timer);
+  if(!ready||!touched)return Promise.resolve();
+  var a={};ALL.forEach(function(it){var x=S.ans[it.k];a[it.k]={checked:x.checked,note:x.note,ph:x.photos.map(function(f){return f.id;})};});
+  var rec={date:S.date,compiler:S.compiler,ans:a};
+  return dbRun('state',function(o){o.put(rec,'bozza');}).then(function(){
+    if(!saveErr)savedAt=new Date().toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});
+    showSave();
+  });
+}
+document.addEventListener('visibilitychange',function(){if(document.hidden)saveNow();});
+window.addEventListener('pagehide',saveNow);
+function restore(){
+  var app=document.getElementById('app');app.style.pointerEvents='none';
+  return Promise.all([dbAll('state'),dbAll('photos')]).then(function(r){
+    var s=r[0][0],by={};
+    if(s){
+      S.date=s.date||S.date;S.compiler=s.compiler||'';
+      ALL.forEach(function(it){var x=s.ans[it.k];if(x){S.ans[it.k].checked=!!x.checked;S.ans[it.k].note=x.note||'';}});
+    }
+    r[1].sort(function(a,b){return a.id<b.id?-1:1;}).forEach(function(f){if(S.ans[f.k])S.ans[f.k].photos.push({id:f.id,src:f.src,w:f.w,h:f.h});});
+    if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){});
+  }).catch(function(){saveErr=true;}).then(function(){ready=true;app.style.pointerEvents='';render();});
+}
+
+/* ---- PDF ---- */
+var pdfFile=null,pdfUrl=null;
+function pt(x){
+  return String(x==null?'':x).replace(/[\u2018\u2019\u02bc]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/[\u2013\u2014\u2212]/g,'-').replace(/\u2026/g,'...').replace(/\u20ac/g,'EUR')
+    .replace(/\u2264/g,'<=').replace(/\u2265/g,'>=').replace(/[^\x00-\xff]/g,function(c){return c.normalize('NFD').replace(/[^\x00-\xff]/g,'');});
+}
+function dIT(d){var p=String(d||'').split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:'';}
+function buildPDF(){
+  var D=new window.jspdf.jsPDF({unit:'mm',format:'a4',compress:true}),st=calcStats(),M=14,W=182,y=16;
+  var NAVY=[0,60,128],RED=[198,40,40],GRN=[46,125,50],AMB=[230,81,0];
+  var stato=st.critMissing>0?['Da completare - mancano elementi critici di sicurezza',RED]:st.missing>0?['Verifica parziale',AMB]:['Verifica completa',GRN];
+  function title(t){if(y>265){D.addPage();y=16;}D.setFont('helvetica','bold');D.setFontSize(11);D.setTextColor.apply(D,NAVY);D.text(pt(t),M,y);y+=3;}
+  function table(head,body,cs,hook){
+    D.autoTable({startY:y,margin:{left:M,right:M,top:16,bottom:16},head:[head],body:body,theme:'grid',rowPageBreak:'avoid',
+      styles:{font:'helvetica',fontSize:8.5,cellPadding:1.8,textColor:[26,26,46],lineColor:[222,226,230],lineWidth:.2,overflow:'linebreak'},
+      headStyles:{fillColor:[232,238,247],textColor:NAVY,fontStyle:'bold'},columnStyles:cs,didParseCell:hook||function(){}});
+    y=D.lastAutoTable.finalY+8;
+  }
+  D.setFont('helvetica','bold');D.setFontSize(16);D.setTextColor.apply(D,NAVY);D.text('Report di Verifica Documentale Cantiere',M,y);y+=7;
+  D.setFontSize(10);D.setTextColor(26,26,46);
+  [['Cantiere',S.ans['ANA-1'].note],['Data verifica',dIT(S.date)],['Verificatore',S.compiler]].forEach(function(r){
+    D.setFont('helvetica','bold');D.text(r[0]+':',M,y);D.setFont('helvetica','normal');
+    var l=D.splitTextToSize(pt(r[1]||'---'),W-30);D.text(l,M+30,y);y+=l.length*4.6+.6;
+  });
+  D.setFont('helvetica','bold');D.text('Stato:',M,y);D.setTextColor.apply(D,stato[1]);D.text(stato[0],M+30,y);y+=5.2;
+  D.setFont('helvetica','normal');D.setTextColor(26,26,46);
+  D.text('Elementi verificati: '+st.done+' su '+st.total+'   |   Critici mancanti: '+st.critMissing+'   |   Foto allegate: '+st.photos,M,y);y+=9;
+  title('Riepilogo per sezione');
+  table(['Sezione','Totale','Da verificare','Completamento'],st.bySec.map(function(s){return[pt(s.t),s.tot,s.missing,fPct(s.done/s.tot*100).replace('.',',')];}),{1:{cellWidth:22},2:{cellWidth:28},3:{cellWidth:32}});
+  SECS.forEach(function(sec){
+    title(sec.t);
+    var its=ALL.filter(function(i){return i.sc===sec.c;});
+    table(['N.','Voce','Dato / Riferimento','Stato'],its.map(function(i){var a=S.ans[i.k];return[i.n,pt(i.tx)+(i.crit?' [CRITICO]':''),pt(a.note)||'---',a.checked?'Verificato':'Da verificare'];}),
+      {0:{cellWidth:10},1:{cellWidth:74},3:{cellWidth:24}},function(c){
+        if(c.section==='body'&&c.column.index===3){var i=its[c.row.index],ok=S.ans[i.k].checked;c.cell.styles.fontStyle='bold';c.cell.styles.textColor=ok?GRN:i.crit?RED:AMB;}
+      });
+  });
+  var ph=[];ALL.forEach(function(i){S.ans[i.k].photos.forEach(function(f,n,a){ph.push({f:f,c:pt('Elem. '+i.n+' - '+i.tx+(a.length>1?' (foto '+(n+1)+'/'+a.length+')':''))});});});
+  if(ph.length){
+    D.addPage();y=16;title('Foto allegate ('+ph.length+')');y+=2;
+    var cw=88,gap=6,mh=100;
+    for(var i=0;i<ph.length;i+=2){
+      var row=ph.slice(i,i+2).map(function(p){var q=Math.min(cw/p.f.w,mh/p.f.h);D.setFont('helvetica','normal');D.setFontSize(8);return{p:p,w:p.f.w*q,h:p.f.h*q,l:D.splitTextToSize(p.c,cw)};});
+      var ih=Math.max.apply(null,row.map(function(r){return r.h;})),rh=ih+4+Math.max.apply(null,row.map(function(r){return r.l.length;}))*3.4+5;
+      if(y+rh>283){D.addPage();y=16;}
+      row.forEach(function(r,n){
+        var x=M+n*(cw+gap);
+        D.addImage(r.p.f.src,'JPEG',x,y,r.w,r.h,r.p.f.id,'NONE');
+        D.setFont('helvetica','normal');D.setFontSize(8);D.setTextColor(80,86,92);D.text(r.l,x,y+ih+4);
+      });
+      y+=rh;
+    }
+  }
+  var np=D.getNumberOfPages();
+  for(var g=1;g<=np;g++){D.setPage(g);D.setFont('helvetica','normal');D.setFontSize(8);D.setTextColor(108,117,125);D.text('Check List - Verifica Documentale Cantiere',M,290);D.text('Pagina '+g+' di '+np,M+W,290,{align:'right'});}
+  return D.output('blob');
+}
+function savePDF(){
+  var b=document.getElementById('pdfbtn'),box=document.getElementById('pdfbox');
+  b.disabled=true;b.textContent='Creo il PDF...';box.innerHTML='';
+  setTimeout(function(){
+    try{
+      var blob=buildPDF(),nm=pt(S.ans['ANA-1'].note).normalize('NFD').replace(/[^A-Za-z0-9 ]/g,'').trim().replace(/ +/g,'_').slice(0,40);
+      var name='Verifica_cantiere_'+(nm?nm+'_':'')+S.date+'.pdf';
+      pdfFile=new File([blob],name,{type:'application/pdf'});
+      if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=URL.createObjectURL(blob);
+      var share=false;try{share=!!(navigator.canShare&&navigator.canShare({files:[pdfFile]}));}catch(e){}
+      box.innerHTML='<div class="pdfbox"><strong>PDF pronto</strong> ('+(blob.size/1048576).toFixed(1).replace('.',',')+' MB)<div style="margin-top:8px">'
+        +(share?'<button class="btn-p" onclick="sharePDF()">Salva su File o invia</button>':'<a class="btn-p" href="'+pdfUrl+'" download="'+name+'">Scarica il PDF</a>')+'</div></div>';
+    }catch(e){
+      box.innerHTML='<div class="pdfbox" style="background:var(--red-lt);color:var(--red)">PDF non creato. I dati restano in questa pagina: controlla la connessione e riprova.</div>';
+    }
+    b.disabled=false;b.textContent='Salva PDF';
+  },60);
+}
+function sharePDF(){
+  navigator.share({files:[pdfFile]}).catch(function(e){
+    if(e&&e.name==='AbortError')return;
+    document.getElementById('pdfbox').innerHTML='<div class="pdfbox">Condivisione non riuscita. <a class="btn-p" href="'+pdfUrl+'" download="'+pdfFile.name+'">Scarica il PDF</a></div>';
+  });
+}
 function closeCL(){
   S.attempted=true;
   var errs=validate();
@@ -416,6 +586,9 @@ function closeCL(){
   }
 }
 render();
+restore();
 </script>
+<script src="lib/jspdf.umd.min.js"></script>
+<script src="lib/jspdf.plugin.autotable.min.js"></script>
 </body>
 </html>
